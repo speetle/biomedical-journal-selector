@@ -30,9 +30,45 @@ import shutil
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent.parent
-# v1.4.13：路径改为可移植。优先环境变量，其次技能包内快照，便于第三方直接使用。
-# 候选池主表属于使用者自有数据资产，不随技能包分发：只认 BJS_MAIN_TABLE 或 --main。
-DEFAULT_MAIN = Path(os.environ['BJS_MAIN_TABLE']) if os.environ.get('BJS_MAIN_TABLE') else None
+# v1.4.17：本机主表路径写入 config.local.json（不随包分发），无需手动 export。
+# 优先级：--main > 环境变量 BJS_MAIN_TABLE > config.local.json。
+# 候选池主表属于使用者自有数据资产，不随技能包分发。
+LOCAL_CFG = BASE / 'config.local.json'
+_cfg = {}
+if LOCAL_CFG.is_file():
+    try:
+        _cfg = json.loads(LOCAL_CFG.read_text(encoding='utf-8'))
+    except Exception:
+        _cfg = {}
+def _discover_main():
+    """外部环境无 config.local.json 时，在工作目录内自动发现候选池主表。"""
+    import openpyxl as _xl
+    roots = [Path(os.getcwd()), BASE / 'references']
+    hits = []
+    for root in roots:
+      for p in root.rglob('*.xlsx'):
+          if len(hits) >= 40:
+              break
+          if any(part.startswith('.') for part in p.parts[len(root.parts):]):
+              continue
+          n = p.name
+          if not (('期刊明细' in n) or ('候选池' in n)):
+              continue
+          try:
+              wb = _xl.load_workbook(p, read_only=True, data_only=True)
+              ok = ('逐刊明细' in wb.sheetnames and
+                    wb['逐刊明细'].max_column >= 42 and wb['逐刊明细'].max_row >= 100)
+              wb.close()
+              if ok:
+                  hits.append(p)
+          except Exception:
+              continue
+    return hits[0] if hits else None
+
+
+DEFAULT_MAIN = Path(os.environ['BJS_MAIN_TABLE']) if os.environ.get('BJS_MAIN_TABLE') else (
+    Path(_cfg['BJS_MAIN_TABLE']) if _cfg.get('BJS_MAIN_TABLE') and
+    Path(_cfg['BJS_MAIN_TABLE']).is_file() else _discover_main())
 FP = Path(os.environ.get('BJS_FINGERPRINT')
           or (BASE / 'references' / 'journal_master_fingerprint.json'))
 SKILL = BASE / 'SKILL.md'
@@ -216,7 +252,7 @@ try:
     ck_main('sheet 数 = 9', len(wb.sheetnames) == 9, str(wb.sheetnames))
     ck_main('含 逐刊明细 sheet', '逐刊明细' in wb.sheetnames, str(wb.sheetnames))
     ws = wb['逐刊明细']
-    ck_main('行数 = 4399', ws.max_row == 4399, str(ws.max_row))
+    ck_main('行数 = 4860', ws.max_row == 4860, str(ws.max_row))
     ck_main('列数 = 42', ws.max_column == 42, str(ws.max_column))
     hdr = [str(c.value or '') for c in next(ws.iter_rows(min_row=1, max_row=1))]
     ck_main('表头非空且 42 格', len(hdr) == 42 and sum(bool(x.strip()) for x in hdr) >= 35,
@@ -226,7 +262,7 @@ try:
     ck_main('表头含 IF/影响因子列（字段以读盘为准）', if_col is not None,
        f'列 {if_col} = {hdr[if_col-1] if if_col else "N/A"}')
     rows = list(ws.iter_rows(min_row=2, values_only=True))
-    ck_main('A 列序号 1..4398 连续', [r[0] for r in rows] == list(range(1, 4399)),
+    ck_main('A 列序号 1..4859 连续', [r[0] for r in rows] == list(range(1, 4860)),
        f'{len(rows)} 行')
     if if_col:
         def tonum(v):
@@ -239,7 +275,7 @@ try:
                 return None
         nums = [x for x in (tonum(r[if_col - 1]) for r in rows) if x is not None]
         ck_main('IF 数值可读', len(nums) >= 4000,
-           f'{len(nums)}/4398 个数值（列 {if_col} = {hdr[if_col-1]}）')
+           f'{len(nums)}/4859 个数值（列 {if_col} = {hdr[if_col-1]}）')
         ck_main('IF 降序', bool(nums) and all(a >= b for a, b in zip(nums, nums[1:])),
            f'首末 {nums[0]} / {nums[-1]}' if nums else '无数值')
     names = {ri: compact(r[1]) for ri, r in enumerate(rows, 2)}  # B 列刊名
@@ -284,7 +320,7 @@ ck('报告模板要求主表行号', '主表行号' in tpl, '')
 TPL_FIELDS = [
     ('F1', '候选池绝对路径', 'BJS_MAIN_TABLE'),
     ('F2', 'sheet 名', '逐刊明细'),
-    ('F3', '行列数', '4399'),
+    ('F3', '行列数', '4860'),
     ('F4', '文件指纹', 'MD5 前 12 位'),
     ('F5', '读取日期', 'YYYY-MM-DD'),
     ('F6', '逐本主表行号', '主表行号'),
@@ -350,8 +386,8 @@ def check_manifest(d, sink, tag=''):
     p = d.get('候选池', {}) or {}
     ck(tag + '候选池路径为主表', p.get('路径') == MAIN_STR, str(p.get('路径'))[:80], sink)
     ck(tag + '候选池 sheet = 逐刊明细', p.get('sheet') == '逐刊明细', str(p.get('sheet')), sink)
-    ck(tag + '候选池行列 = 4399×42',
-       p.get('行数') == 4399 and p.get('列数') == 42,
+    ck(tag + '候选池行列 = 4860×42',
+       p.get('行数') == 4860 and p.get('列数') == 42,
        f"{p.get('行数')}×{p.get('列数')}", sink)
     ck(tag + 'MD5 与实读一致', p.get('MD5前12位') == MD5 and bool(MD5),
        f"{p.get('MD5前12位')} vs {MD5}", sink)
@@ -362,7 +398,7 @@ def check_manifest(d, sink, tag=''):
     bad_row, bad_name, bad_tier = [], [], []
     for c in cands:
         rn, nm, tier = c.get('主表行号'), c.get('刊名', ''), c.get('档位', '')
-        if not isinstance(rn, int) or not (2 <= rn <= 4399):
+        if not isinstance(rn, int) or not (2 <= rn <= 4860):
             bad_row.append(nm)
         elif names and compact(nm) != names.get(rn):
             bad_name.append((nm, rn, names.get(rn)))
@@ -408,7 +444,7 @@ def check_docx(rp, sink, manifest=None):
        f'段 {start}..{end}', sink)
     ck('docx F1 候选池绝对路径', MAIN_STR in sec, '', sink)
     ck('docx F2 sheet 名', '逐刊明细' in sec, '', sink)
-    ck('docx F3 行列数', '4399' in sec and '42' in sec, '', sink)
+    ck('docx F3 行列数', '4860' in sec and '42' in sec, '', sink)
     ck('docx F4 MD5 与实读一致',
        bool(MD5) and MD5 in sec and ('MD5' in sec or '文件指纹' in sec), MD5, sink)
     # 只读日期必须按 F5 行判：主表绝对路径含 2026-10-03-11-11-38，
@@ -446,8 +482,8 @@ def check_md_report(rp, sink, manifest=None):
     sec = md_section6(txt)
     ck('报告含第 6 节「候选池与口径」', bool(sec) and '候选池与口径' in sec, '', sink)
     ck('第 6 节含主表绝对路径', MAIN_STR in sec, '', sink)
-    ck('第 6 节含 sheet 与 4399×42',
-       '逐刊明细' in sec and '4399' in sec and '42' in sec, '', sink)
+    ck('第 6 节含 sheet 与 4860×42',
+       '逐刊明细' in sec and '4860' in sec and '42' in sec, '', sink)
     ck('第 6 节 MD5 与实读一致', bool(MD5) and MD5 in sec, MD5, sink)
     f5 = next((l for l in sec.splitlines() if '读取日期' in l), '')
     ck('第 6 节 F5 读取日期（按行判，防路径日期假绿）',
@@ -501,7 +537,7 @@ def make_docx(manifest, cands, day):
     d.add_paragraph('标题：[脱敏] 某生物医学回顾性队列研究；'
                     '文章类型：Original Article；方法：回顾性队列 / 多因素回归。')
     d.add_heading('2. 初筛来源', level=1)
-    d.add_paragraph('唯一初筛源：' + MAIN_STR + '；sheet：逐刊明细（4399 行 × 42 列，IF 降序）。')
+    d.add_paragraph('唯一初筛源：' + MAIN_STR + '；sheet：逐刊明细（4860 行 × 42 列，IF 降序）。')
     d.add_heading('3. 三档候选（演练，未逐刊联网核验）', level=1)
     t = d.add_table(rows=1, cols=3)
     for i, h in enumerate(('档位', '刊名', '主表行号')):
@@ -519,7 +555,7 @@ def make_docx(manifest, cands, day):
     lines = [
         'F1 候选池绝对路径：' + MAIN_STR,
         'F2 sheet 名：逐刊明细',
-        'F3 行列数：4399 行 × 42 列',
+        'F3 行列数：4860 行 × 42 列',
         'F4 文件指纹 MD5 前 12 位：' + MD5,
         'F5 读取日期：' + day,
         'F6 逐本主表行号：' + ' / '.join('行 %d' % c['主表行号'] for c in cands),
@@ -579,7 +615,7 @@ def run_docx_smoke(manifest, cands, day):
     variants = [
         ('F1', MAIN_STR, '/tmp/不存在.xlsx', 'docx F1 候选池绝对路径'),
         ('F2', '逐刊明细', '其他sheet', 'docx F2 sheet 名'),
-        ('F3', '4399 行 × 42 列', '1 行 × 1 列', 'docx F3 行列数'),
+        ('F3', '4860 行 × 42 列', '1 行 × 1 列', 'docx F3 行列数'),
         ('F4', MD5, '000000000000', 'docx F4 MD5 与实读一致'),
         ('F5', '读取日期：' + day, '读取日期：未填写', 'docx F5 读取日期'),
         ('F6', ' / '.join('行 %d' % c['主表行号'] for c in cands), '见上表',
@@ -630,7 +666,7 @@ if DOCX_SMOKE:
             sys.exit(1)
         _day = datetime.date.today().isoformat()
         _m = {'演练': True, '候选池': {'路径': MAIN_STR, 'sheet': '逐刊明细',
-                                    '行数': 4399, '列数': 42, 'MD5前12位': MD5,
+                                    '行数': 4860, '列数': 42, 'MD5前12位': MD5,
                                     '读取日期': _day},
               '候选': [{'刊名': _real[rn], '主表行号': rn, '档位': tier}
                        for rn, tier in zip((2, 313, 741), ('冲刺', '主投', '保底'))],
@@ -665,7 +701,7 @@ if FULL_SMOKE:
         '稿件画像': {'标题': '[脱敏] 某生物医学回顾性队列研究',
                      '文章类型': 'Original Article', '方法': '回顾性队列 / 多因素回归',
                      '读者画像': '临床研究者'},
-        '候选池': {'路径': MAIN_STR, 'sheet': '逐刊明细', '行数': 4399, '列数': 42,
+        '候选池': {'路径': MAIN_STR, 'sheet': '逐刊明细', '行数': 4860, '列数': 42,
                    'MD5前12位': MD5, '读取日期': day},
         '候选': cands,
         '主表外候选': 0,
@@ -683,7 +719,7 @@ if FULL_SMOKE:
         '',
         '## 2. 初筛来源',
         f'- 唯一初筛源：`{MAIN_STR}`',
-        '- sheet：逐刊明细（4399 行 × 42 列，IF 降序）',
+        '- sheet：逐刊明细（4860 行 × 42 列，IF 降序）',
         '- 生成方式：按主表实际行取候选，不联网、不编造；TSV 仅作交叉校验',
         '',
         '## 3. 三档候选（演练，未逐刊联网核验）',
@@ -699,7 +735,7 @@ if FULL_SMOKE:
         '',
         '## 6. 候选池与口径',
         f'- 候选池绝对路径：`{MAIN_STR}`',
-        '- sheet：逐刊明细｜4399 行 × 42 列',
+        '- sheet：逐刊明细｜4860 行 × 42 列',
         f'- 文件指纹 MD5 前 12 位：{MD5}',
         f'- 读取日期：{day}',
         '- 候选回指：' + ' / '.join(f'行 {rn}' for rn in picks),
@@ -766,7 +802,7 @@ if '--smoke' in sys.argv:
     base_manifest = {
         '演练': True,
         '说明': '仅验证候选池绑定，不含稿件内容，不构成投稿建议',
-        '候选池': {'路径': MAIN_STR, 'sheet': '逐刊明细', '行数': 4399, '列数': 42,
+        '候选池': {'路径': MAIN_STR, 'sheet': '逐刊明细', '行数': 4860, '列数': 42,
                    'MD5前12位': MD5, '读取日期': '2026-11-12'},
         '候选': [{'刊名': '', '主表行号': rn, '档位': tier}
                  for rn, tier in zip(picks, ('冲刺', '主投', '保底'))],
@@ -817,7 +853,7 @@ fail = [r for r in results if not r[1]]
 for name, ok, detail in results:
     print(('PASS' if ok else 'FAIL'), '|', name, '|', detail)
 if DEGRADED:
-    print('NOTE | 未配置候选池主表（BJS_MAIN_TABLE 或 --main）：主表结构与指纹判据未执行')
+    print('NOTE | 主表不可用：已查环境变量 BJS_MAIN_TABLE、--main、config.local.json、工作目录与技能包 references/，均无效；主表结构与指纹判据未执行。')
     print(f'ALL_CHECKS DEGRADED {len(results)-len(fail)}/{len(results)} PASS')
     sys.exit(2 if not fail else 1)
 print(f'ALL_CHECKS {"OK" if not fail else "FAILED"} {len(results)-len(fail)}/{len(results)} PASS')

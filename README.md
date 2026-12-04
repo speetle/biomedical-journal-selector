@@ -10,7 +10,7 @@
 [![Agent Skill](https://img.shields.io/badge/Agent-Skill-2563EB)](./SKILL.md)
 [![WorkBuddy](https://img.shields.io/badge/WorkBuddy-Compatible-7C3AED)](https://open.workbuddy.cn/en/docs/skill)
 [![License: MIT](https://img.shields.io/badge/License-MIT-16A34A.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-1.4.16-0F766E)](./SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.4.18-0F766E)](./SKILL.md)
 [![Local Processing](https://img.shields.io/badge/manuscript-local%20processing-16A34A)](#隐私与本地处理)
 
 </div>
@@ -113,12 +113,14 @@ Skill 默认生成 Word 测评报告。报告最前面先给出核心结论，�
 
 ### WorkBuddy
 
-推荐从 GitHub Releases 下载：
+推荐从 GitHub Releases 下载**含数据学生包**：
 
-- `biomedical-journal-selector-workbuddy.zip`
-- `SHA256SUMS`
+- `biomedical-journal-selector-student-full.zip`（含三张主表，安装即用）
+- `SHA256SUMS`（含 full 包校验值）
 
-校验后，在 WorkBuddy 中打开“专家 · Skills · Connectors → Skills → 添加 Skill”，直接上传原始 ZIP。压缩包根目录已经包含 `SKILL.md`，不要再次套一层目录压缩。
+仅要技能代码、自行挂载主表可下载 `biomedical-journal-selector-workbuddy.zip`。
+
+解压后，在 WorkBuddy 中打开“专家 · Skills · Connectors → Skills → 添加 Skill”，直接上传原始 ZIP。压缩包根目录已经包含 `SKILL.md`，不要再次套一层目录压缩。
 
 也可手动安装：
 
@@ -140,16 +142,18 @@ $biomedical-journal-selector
 
 ### 期刊数据规模与字段
 
-本技能**不随包分发任何期刊数据文件**。整理成果只以「规模 + 字段 + 口径」的形式公开，原始表由使用者或所在机构自行维护后挂载。
+**GitHub 仓库不存数据文件**；公开 Release 的 WorkBuddy 安装包 `references/` 内附带候选池主表，安装后自动发现，无需上传、无需配置环境变量。
 
-已整理（快照 2026-11-15）：
+随包数据（快照 2026-12-04）：
 
-| 数据集 | 数量 | 字段 |
-|---|---|---|
-| SCI/SCIE 生物医药期刊 | 4,398 本（IF 降序） | 42 项：刊名/缩写、ISSN/EISSN、WoS 学科、JCR 分区、影响因子、PubMed/MEDLINE/SCIE 可检索性、文章类型、OA 模式与 APC、年发文量、预警与剔除状态 |
-| 中文期刊（R 医药卫生 + Q 生物科学） | 1,084 本（已剔除停刊与年均发文 <10） | 41 项：CN 号/ISSN、主管与主办单位、出版周期、出版状态、维普/知网/万方收录、北大核心/CSCD/中国科技核心/RCCSE 标签、收稿范围、常设栏目、近刊高频主题、审稿周期、版面费、录用率、编辑部邮箱/电话/地址/邮编、纸刊单价 |
-| 新闻出版署全库底册 | 10,860 条 | 刊号、刊名、主办单位、出版状态（用于刊号查伪与停刊排查） |
-| JCR 生物医学索引 | 4,181 本 | JIF、分区、WoS 学科、PubMed/MEDLINE/SCIE 双可检索标记（随包，仅作交叉校验） |
+| 数据集 | 数量 | 字节 | MD5 | 字段 |
+|---|---|---|---|---|
+| SCI/SCIE 生物医药期刊（`期刊明细_第二轮.xlsx`） | 4,859 本（IF 降序） | 2,455,857 | 399ad8b98308910f703dc20f39895b16 | 42 项：刊名/缩写、ISSN/EISSN、WoS 学科、JCR 分区、影响因子、PubMed/MEDLINE/SCIE 可检索性、文章类型、OA 模式与 APC、年发文量、预警与剔除状态 |
+| 中文核心期刊（`中文核心期刊明细.xlsx`） | 1,534 本 | 1,519,814 | e2ea702ca18e192477519563b69e9e0e | 41 项：CN 号/ISSN、核心标签、收录、审稿周期、版面费、录用率等 |
+| 中文普刊（`中文普刊明细.xlsx`） | 1,414 本 | 440,477 | 5e376c370a0d510b9c2f1884725d1d84 | 41 项同上，零核心标签 |
+| JCR 生物医学索引 | 4,181 本 | — | — | JIF、分区、WoS 学科、PubMed/MEDLINE/SCIE 双可检索标记（仅作交叉校验） |
+
+学生端只需安装该 ZIP，无需再单独索取主表；自检 `python3 scripts/candidate_pool_check.py` 会在技能包 `references/` 与当前工作目录自动发现主表。
 
 字段口径与缺口（如实披露）：
 
@@ -158,7 +162,7 @@ $biomedical-journal-selector
 - 知网、万方两列因全站验证码未采集，留空标「未采集」，不以维普结果代替。
 - 主表是静态快照，投稿前仍须逐刊联网核验当前收录、分区、费用与投稿入口。
 
-挂载自有主表（缺省时技能降级为「仅联网核验 + JCR 索引」，不生成三档名单）：
+可选：挂载自有更新版主表覆盖随包快照（缺省时自动用随包表）：
 
 ```bash
 export BJS_MAIN_TABLE=/path/to/SCI主表.xlsx    # 逐刊明细 sheet，42 列
@@ -261,6 +265,7 @@ python3 scripts/package_workbuddy.py
 
 | 版本 | 要点 |
 |---|---|
+| 1.4.18 | 学生包随包附带 SCI/中文核心/中文普刊三张主表；技能包 references/ 与工作目录自动发现，无需环境变量；自检 44/44 |
 | 1.4.16 | 文档清除残留主表文件名 |
 | 1.4.15 | 期刊数据文件移出仓库与发行包，仅公开规模、字段与覆盖率；主表改为使用者挂载，自检区分 DEGRADED 与 FAIL |
 | 1.4.14 | 中文候选池字段与读取规则：初筛须回指主表行号，「未公开」字段禁止用中介站数据补齐 |

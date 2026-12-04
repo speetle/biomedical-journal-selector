@@ -6,3 +6,5 @@ __pycache__/
 .drill/
 *.pre_*.json
 *_history.jsonl
+
+*.xlsx

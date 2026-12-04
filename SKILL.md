@@ -3,7 +3,7 @@ name: biomedical-journal-selector
 description: 在本地评估生物医学论文质量，联网核验 SCI、中文核心与正规普刊，并生成含期刊指标、三阶段录用概率和投稿路径的 Word 测评报告。适用于全文或摘要择刊、候选刊比较和拒稿后转投；不用于保证录用或代写论文。
 license: MIT
 metadata:
-  version: "1.4.16"
+  version: "1.4.18"
   author: "Bin Lian"
 ---
 
@@ -32,9 +32,9 @@ metadata:
 ## 工作流
 
 1. 阅读 [稿件评估](references/manuscript-assessment.md)，判断证据等级、研究质量、写作完成度、可修复与不可修复缺陷。
-2. 形成主题、文章类型、方法和读者画像。**生物医药领域稿件必须先读用户提供的候选池主表（环境变量 `BJS_MAIN_TABLE` 指向，或置于工作目录；`逐刊明细` sheet，42 列）作为唯一初筛候选池**，按主表内实际存在的字段（学科/收录、JCR 分区、IF、文章类型、OA/APC、年发文量等，字段名一律以文件表头为准，禁止凭记忆硬编码）取 5–15 本，再执行第 3 步逐刊联网核验。`references/jcr_2026_candidates.tsv`（4181 本）与 `catalog_anchor.json` 降级为**交叉校验与补缺索引**，不得单独充当生物医药初筛源；静态名单不得断言当前收录、分区或费用。详细规则见下方「生物医药候选池唯一来源」。
+2. 形成主题、文章类型、方法和读者画像。**生物医药领域稿件必须先读候选池主表（`BJS_MAIN_TABLE` 指向，或工作目录/随包 `references` 内自动发现；`逐刊明细` sheet，42 列）作为唯一初筛候选池**，按主表内实际存在的字段（学科/收录、JCR 分区、IF、文章类型、OA/APC、年发文量等，字段名一律以文件表头为准，禁止凭记忆硬编码）取 5–15 本，再执行第 3 步逐刊联网核验。`references/jcr_2026_candidates.tsv`（4181 本）与 `catalog_anchor.json` 降级为**交叉校验与补缺索引**，不得单独充当生物医药初筛源；静态名单不得断言当前收录、分区或费用。详细规则见下方「生物医药候选池唯一来源」。
 3. 阅读 [期刊核验](references/journal-verification.md)，在不发送稿件内容的前提下联网核验每本重点候选刊的官方名称、范围、文章类型、收录、JCR 分区、中科院分区、最新影响因子、OA 情况、费用、时限、风险和近期相似论文。动态信息必须附年份、版本、核验日期和直接来源；判定「无文章 / 停刊 / 剔除」时同时执行下方「期刊活跃度与剔除的四条硬规则」。
-4. 涉及中文期刊时额外阅读 [中文期刊](references/chinese-journals.md)，区分北大核心、中国科技核心、CSCD和普通正式期刊。**中文候选池必须先读用户提供的候选池主表（环境变量 `BJS_CN_TABLE` 指向；`逐刊明细` sheet，41 列）**，按主表实际字段取刊并写出主表行号；`审稿周期`/`版面费`/`录用率` 为「未公开」时如实标注，禁止用中介站或经验帖补齐。
+4. 涉及中文期刊时额外阅读 [中文期刊](references/chinese-journals.md)，区分北大核心、中国科技核心、CSCD和普通正式期刊。**中文候选池必须先读中文核心/普刊主表（`BJS_CN_TABLE` / `BJS_CN_PUBLIC_TABLE` 指向，或随包 `references` 内自动发现；`逐刊明细` sheet，41 列）**，按主表实际字段取刊并写出主表行号；`审稿周期`/`版面费`/`录用率` 为「未公开」时如实标注，禁止用中介站或经验帖补齐。
 5. 阅读 [匹配、排序与概率](references/matching-and-ranking.md)，分别判断“适合吗、够得着吗、值得投吗”，估计三阶段概率并分为冲刺、主投和保底。
 6. 在可运行本地脚本时，用 `python3 scripts/probability_check.py --screen LOW HIGH --review LOW HIGH --overall LOW HIGH` 检查每本期刊的概率一致性。脚本不可用时手工执行同一乘法校验。
 7. 阅读 [Word 报告规范](references/word-report.md)，按 [输出模板](references/output-template.md) 生成 `.docx` 测评报告。核心结论必须在前，概率总览紧随其后并使用三线表。聊天回复只简要说明报告已完成并提供文件，不得用大段聊天文字替代报告。
@@ -42,9 +42,17 @@ metadata:
 
 ## 生物医药候选池唯一来源（v1.4.7 起强制）
 
-**数据不入包**：本技能不含任何期刊数据文件（SCI 主表、中文主表、全库底册均由使用者或所在机构维护）。未挂载主表时只能输出「未配置候选池」并说明所需字段，不得凭 JCR 索引或联网检索结果冒充已审定候选池。
+**数据不入库，随学生包分发**：GitHub 仓库不存任何期刊数据文件；公开 Release 附带的学生包在 `references/` 内含候选池主表。启动择刊或自检时优先读 `BJS_MAIN_TABLE` / `BJS_CN_TABLE` / `BJS_CN_PUBLIC_TABLE`，未配置时由脚本在工作目录与技能包 `references/` 自动发现。
 
-**结论：生物医药类稿件的候选刊只能从候选池主表（`BJS_MAIN_TABLE`）取，不得从 JCR 原表、网络检索结果或模型记忆另起一套。未配置主表时不得生成三档名单，只能输出「未配置候选池」并说明需要提供的表结构。**
+**主表规格**：`期刊明细_第二轮.xlsx`（`逐刊明细`，4860 行 × 42 列，IF 降序，A 列序号连续）。学生包 `references/` 内已附带该表，无需上传、无需发下载链接、无需手动 export 环境变量。发现失败时只报「未找到候选池主表」并给出文件名特征，不得输出「BJS_MAIN_TABLE 未配置」这类让用户配环境变量的话术。
+
+**外部机器（学生/其他电脑）**：没有 `config.local.json` 时，技能先在自身 `references/` 发现随包主表，再在当前工作目录递归发现（文件名含「期刊明细」或「候选池」，含 `逐刊明细` sheet、≥42 列）。**不要让用户上传、也不要要求发下载链接**。发现失败时只报「未找到候选池主表」并给出文件名特征。
+
+**禁止硬编码旧快照尺寸/MD5**：不得把任何历史快照的字节数（如 2,494,073）或 MD5（如 `a9c0195044c0`）写进规则文本当作"原件"判据。指纹判据只从 `references/journal_master_fingerprint.json` 实时读取；主表经合法审定变更后用 `candidate_pool_check.py --fingerprint ... --update-fingerprint --reason ...` 显式更新。
+
+**中文期刊表**：学生包 `references/中文核心期刊明细.xlsx`（1535 行 × 41 列）与 `references/中文普刊明细.xlsx`（1415 行 × 41 列）。中文择刊按同样方式读盘，不要让用户上传。
+
+**结论：生物医药类稿件的候选刊只能从候选池主表（`BJS_MAIN_TABLE`）取，不得从 JCR 原表、网络检索结果或模型记忆另起一套。本机主表已绑定，必须直接读取并出三档；只有文件确实不存在时才可得失说明，且不得用 JCR 索引冒充。**
 
 | 项 | 规则 |
 |---|---|
@@ -54,9 +62,9 @@ metadata:
 | 初筛 | 先按主表的生物医学门类 / 收录状态 / 活跃度标记过滤，再按 WoS 学科、JCR 分区、IF 区间、文章类型、作者约束取 5–15 本。主表中标注「剔除 / 终局不补 / 待核实 / 未核到」的行不得直接当有效候选，须逐本写明处置 |
 | 主表外候选 | 只允许单列于「主表未收录候选」并写明：主表缺失证据（按刊名 + ISSN/EISSN 三键查过）、外部依据、第 3 步联网核验结果。**禁止混入冲刺 / 主投 / 保底三档** |
 | 报告必写 | 候选池绝对路径 + sheet + 行数/列数 + 文件指纹 + 读取日期；命中行数、逐层筛选条件与剩余数；每本候选在主表中的行号；主表外候选数（默认 0） |
-| 机检 | 运行 `python3 scripts/candidate_pool_check.py`，判主表存在、`逐刊明细` sheet、4399×42、A 列序号连续、IF 降序、报告字段齐全；不通过不得出报告 |
+| 机检 | 运行 `python3 scripts/candidate_pool_check.py`，判主表存在、`逐刊明细` sheet、4860×42、A 列序号连续、IF 降序、报告字段齐全；不通过不得出报告 |
 
-主表是「JCR2026 全表 + 抖音/B 站三层证据补刊 + 逐本剔除复核」形成的**已审定明细**，不是 JCR 原表的复制件；因此不得用 tsv 的 4181 本反向覆盖主表的 4398 本，也不得把历史上因非生物医学误报而剔除的刊重新引回。每次择刊仍执行第 3 步逐刊联网核验，主表静态字段不得冒充当前状态。
+主表是「JCR2026 全表 + 抖音/B 站三层证据补刊 + 逐本剔除复核」形成的**已审定明细**，不是 JCR 原表的复制件；因此不得用 tsv 的 4181 本反向覆盖主表的 4859 本，也不得把历史上因非生物医学误报而剔除的刊重新引回。每次择刊仍执行第 3 步逐刊联网核验，主表静态字段不得冒充当前状态。
 
 ## 目录版本锚点与双标签（v1.4.7 起为交叉校验源，非初筛源）
 
@@ -185,7 +193,7 @@ metadata:
 | 16 | 持久基线与历史自检分类 | `基线备份/round17_pre_*.xlsx` + MD5 清单存在；`audit_round17.py` 以持久基线判「仅 2 个 ZIP 条目变化、除 AE2506 外原 4399 行逐格零改动」；`verify_all.py` 活跃轮次 **17**、`--include-legacy` 8 套历史全 EXPECTED / SUSPECT=0 / RECOVERED=0、`--self-test` 5/5；注入演练删基线 FAIL 集合须判 SUSPECT |
 | 17 | 第十八轮 P1/P2（v1.4.6 起，覆盖第 15/16 行的历史数值） | `round18_probe.json` 全库 22,580 格逐格清单、A 类需替换 **0**、分类含「证据原文照录」「禁止性表述」；两本翻转刊逐条 OCR 原文与终局不补结论；v2 的 1–4 行窗口漏检已界定：88 条重扫 **2 刊**新命中、1 刊已在主表、残留误伤 **0**；`Psychedelic Medicine` 命中串出自 ANNALS 封面文章标题；`Indian J Otolaryngol` 5 行完整刊名成立但外部判别符仅 1 条（Springer Hybrid），按 ≥2 条门槛不回补。主表 **4399 行不变、sheet1 逐字节零改动**，仅 sheet3 追加 **211–217**；证据簿 **39 sheet / 口径说明 65 行** |
 | 18 | 第十八轮 P3 与自检入口 | `baseline_snapshot.py` + `patch_roundNN_template.py` 存在；`patch_round18.py --write` 写前自动落 `基线备份/round18_pre_*.xlsx` 与 MD5 清单（幂等、dry-run 不落盘、禁 /tmp）；补丁保留 ZIP 目录条目；`audit_round18.py` 60/60；`verify_all.py` 活跃轮次 **18**、`--include-legacy` 10 套历史全 EXPECTED；`run_pipeline.sh` 预检改指第 18 轮两套并加基线模块/模板存在检查 |
-| 19 | 生物医药候选池唯一来源（v1.4.7） | `scripts/candidate_pool_check.py` 全绿：主表绝对路径存在、`逐刊明细` sheet、**4399 行 × 42 列**、A 列序号 1..4398 连续、IF 降序；SKILL.md 工作流第 2 步与「生物医药候选池唯一来源」节同时含主表绝对路径，且 tsv 明确标注为交叉校验源；`output-template.md` 含「候选池与口径」必填节；报告每本候选须有主表行号，主表外候选默认 0；`catalog_anchor.json` 保留历史决定并追加 2026-11-12 启用状态 |
+| 19 | 生物医药候选池唯一来源（v1.4.7） | `scripts/candidate_pool_check.py` 全绿：主表绝对路径存在、`逐刊明细` sheet、**4860 行 × 42 列**、A 列序号 1..4859 连续、IF 降序；SKILL.md 工作流第 2 步与「生物医药候选池唯一来源」节同时含主表绝对路径，且 tsv 明确标注为交叉校验源；`output-template.md` 含「候选池与口径」必填节；报告每本候选须有主表行号，主表外候选默认 0；`catalog_anchor.json` 保留历史决定并追加 2026-11-12 启用状态 |
 | 20 | 第十九轮：报告端演练 + 三项常驻 + 补丁绑定判据（v1.4.8） | `candidate_pool_check.py --smoke` 4/4（缺主表行号 / 池外刊进三档 / 指纹不一致均判 FAIL）；`phrase_scan_check.py` 16/16、`--self-test` 注入回放全绿，挂进 `[3c]`；`recover_cover_hits.py` 行窗口参数化（默认 4 等价 v2、窗口 8 出 v3：命中 362→364、新增恰 2 刊、剔除 88→86、残留误伤 0），`verify_cover_v3.py` 39/39 + 注入 4/4 + `基线备份/cover_v2_fingerprint.json` 五件零改动；`verify_all.py` 内置 `patch_baseline_binding` 静态判据 8/8（导入 / 调用 / 早于写入 / dry-run / 模板），`--patch-dir` 注入演练：调用 PASS、抹掉 3 条判据 FAIL、完整汇总 RC=1；`--self-test` 保持 `SELFTEST OK (5 cases)` 向后兼容 + 新增 `BINDING_SELFTEST OK (2 cases)`；`--include-legacy` 10 套历史全 EXPECTED、`ALL_CHECKS OK 148/148`；`run_pipeline.sh --verify-only` 三分支 RC=0/3/0 |
 | 21 | 第十九轮（续）：v3 活跃套 / 窗口上限充分性 / 端到端报告（v1.4.9） | `verify_all.py` 用 `discover_suites()` 把 `verify_cover_v3.py` 纳入活跃套，`--v3-suite` 注入：伪造脚本 RC=1、路径缺失 RC=1、含历史套 RC=1、还原 RC=0；`--self-test` 新增 `SUITE_SELFTEST OK (2 cases)` 且保持 `SELFTEST OK (5 cases)`；活跃 4 行 **187/187**、`--include-legacy` 10 套全 EXPECTED。窗口 12 纯分析产物与窗口 8 逐项一致（364 命中 / 86 剔除 / 2 新增刊 / 逐本封面数不减 / 无清单外新命中），`verify_cover_v3.py --window-bound` **50/50**、注入自测 **7/7**、`--v12` CLI 注入 RC=1。`candidate_pool_check.py --full-smoke` 生成 `.drill/` 下脱敏报告 + 候选池清单（幂等），**24/24**；`--report` 读 json **43/43** / md **33/33**；落盘篡改 MD5 → RC=1、恢复 → RC=0。`run_pipeline.sh [3c]` 常驻加 `--full-smoke` 与 `--window-bound`，三分支 RC=0/3/0 |
 | 22 | 第十九轮（第四批）：模板七项字段 / 主表指纹硬判据 / 带参活跃套（v1.4.10） | `references/output-template.md` 第 6 节新增 `F1`–`F7` 七项必填字段表；`candidate_pool_check.py` 基础自检 **43/43**（含七项逐项机检 + 七次「抹掉单行」反向演练 + 原模板全绿），`--template` CLI 注入逐项 RC=1 且 FAIL 判据名精确对应、还原 RC=0；新增 `主表指纹与已审定基线一致`（登记值读 `基线备份/cover_v2_fingerprint.json`），`--main` 指向篡改副本时基础自检与 `报告·MD5 与实读一致` 同时判 FAIL、真主表 MD5 `a9c0195044c0` 不变；`--report` md **52/52**、json **62/62**、`--full-smoke` 24/24。`verify_all.py` 活跃套 3→5（新增 `verify_cover_v3.py --window-bound` 50/50 与 `candidate_pool_check.py --full-smoke` 24/24），统一 `(路径, 参数, 显示名)` 三元组；`--self-test` 5/5 + binding 2/2 + suite 2/2 + `PARAM_SELFTEST OK (6 cases)`；`--v12` 首版假绿已修（无参默认调用须吃 CLI 常量），注入 `RESULT 49/50` RC=1；`--full-suite` / `--bound-suite` 注入 RC=1。活跃 **261/261**、`--include-legacy` 261/261 + 10 套全 EXPECTED；`run_pipeline.sh` 预检加四段自测标记、`[3b]` 纳入带参套，三分支 RC=0/3/0 |
