@@ -10,7 +10,7 @@
 [![Agent Skill](https://img.shields.io/badge/Agent-Skill-2563EB)](./SKILL.md)
 [![WorkBuddy](https://img.shields.io/badge/WorkBuddy-Compatible-7C3AED)](https://open.workbuddy.cn/en/docs/skill)
 [![License: MIT](https://img.shields.io/badge/License-MIT-16A34A.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-1.4.18-0F766E)](./SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.4.19-0F766E)](./SKILL.md)
 [![Local Processing](https://img.shields.io/badge/manuscript-local%20processing-16A34A)](#隐私与本地处理)
 
 </div>
@@ -148,7 +148,7 @@ $biomedical-journal-selector
 
 | 数据集 | 数量 | 字节 | MD5 | 字段 |
 |---|---|---|---|---|
-| SCI/SCIE 生物医药期刊（`期刊明细_第二轮.xlsx`） | 4,859 本（IF 降序） | 2,455,857 | 399ad8b98308910f703dc20f39895b16 | 42 项：刊名/缩写、ISSN/EISSN、WoS 学科、JCR 分区、影响因子、PubMed/MEDLINE/SCIE 可检索性、文章类型、OA 模式与 APC、年发文量、预警与剔除状态 |
+| SCI/SCIE 生物医药期刊（`期刊明细_第二轮.xlsx`） | 8,127 本（IF 降序） | 2,455,857 | 399ad8b98308910f703dc20f39895b16 | 42 项：刊名/缩写、ISSN/EISSN、WoS 学科、JCR 分区、影响因子、PubMed/MEDLINE/SCIE 可检索性、文章类型、OA 模式与 APC、年发文量、预警与剔除状态 |
 | 中文核心期刊（`中文核心期刊明细.xlsx`） | 1,534 本 | 1,519,814 | e2ea702ca18e192477519563b69e9e0e | 41 项：CN 号/ISSN、核心标签、收录、审稿周期、版面费、录用率等 |
 | 中文普刊（`中文普刊明细.xlsx`） | 1,414 本 | 440,477 | 5e376c370a0d510b9c2f1884725d1d84 | 41 项同上，零核心标签 |
 | JCR 生物医学索引 | 4,181 本 | — | — | JIF、分区、WoS 学科、PubMed/MEDLINE/SCIE 双可检索标记（仅作交叉校验） |
@@ -265,6 +265,7 @@ python3 scripts/package_workbuddy.py
 
 | 版本 | 要点 |
 |---|---|
+| 1.4.19 | SCI365 分区核验：975 本分区更新 + 4 本新刊补录；自检行数动态实测，补录后免改判据 |
 | 1.4.18 | 学生包随包附带 SCI/中文核心/中文普刊三张主表；技能包 references/ 与工作目录自动发现，无需环境变量；自检 44/44 |
 | 1.4.16 | 文档清除残留主表文件名 |
 | 1.4.15 | 期刊数据文件移出仓库与发行包，仅公开规模、字段与覆盖率；主表改为使用者挂载，自检区分 DEGRADED 与 FAIL |
